@@ -7,6 +7,7 @@ $page_title = "Dress Details";
 $path_prefix = '../';
 require_once __DIR__ . '/../includes/user_auth.php';
 require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../config/khalti.php';
 
 $userId = (int)$_SESSION['user_id'];
 $dressId = (int)($_GET['id'] ?? 0);
@@ -42,9 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $startDate = trim($_POST['rental_start_date'] ?? '');
     $endDate = trim($_POST['rental_end_date'] ?? '');
     $paymentMethod = trim($_POST['payment_method'] ?? 'cash_on_delivery');
-    $khaltiMobile = trim($_POST['khalti_mobile'] ?? '');
-    $khaltiPin = trim($_POST['khalti_pin'] ?? '');
-    $khaltiDemoAction = trim($_POST['khalti_demo_action'] ?? 'pay');
     $today = date('Y-m-d');
 
     if (empty($startDate) || empty($endDate)) {
@@ -53,15 +51,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $errors['general'] = "Rental start date cannot be in the past.";
     } elseif ($endDate <= $startDate) {
         $errors['general'] = "Return date must be after the rental start date.";
-    } elseif ($paymentMethod === 'khalti' && $khaltiDemoAction === 'cancel') {
-        $errors['general'] = "Khalti payment was cancelled. Your booking was not confirmed.";
-    } elseif ($paymentMethod === 'khalti' && (empty($khaltiMobile) || empty($khaltiPin))) {
-        $errors['general'] = "Please enter your Khalti Mobile Number and Payment PIN to complete the payment.";
     } else {
         // Server-side check for overlapping bookings
         $isAvailable = is_dress_available($pdo, $dressId, $startDate, $endDate);
         if (!$isAvailable) {
             $errors['general'] = "Sorry, this dress is already booked for the selected dates. Please choose another date range.";
+        } elseif ($paymentMethod === 'khalti') {
+            $days = calculate_rental_days($startDate, $endDate);
+            $rentalPrice = (float)$dress['rental_price'];
+            $securityDeposit = (float)($dress['security_deposit'] ?? 0);
+            $totalAmount = $rentalPrice + $securityDeposit;
+            $amountPaisa = (int)round($totalAmount * 100);
+            $purchaseOrderId = 'CLOSET-' . $dressId . '-' . $userId . '-' . time();
+
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $dir = rtrim(dirname($_SERVER['PHP_SELF']), '/\\');
+            $returnUrl = "{$scheme}://{$host}{$dir}/khalti-callback.php";
+            $websiteUrl = "{$scheme}://{$host}" . rtrim(dirname($dir), '/\\') . "/";
+
+            $khaltiPayload = [
+                'return_url' => $returnUrl,
+                'website_url' => $websiteUrl,
+                'amount' => $amountPaisa,
+                'purchase_order_id' => $purchaseOrderId,
+                'purchase_order_name' => $dress['dress_name'],
+                'customer_info' => [
+                    'name' => $current_user['full_name'] ?? 'Customer',
+                    'email' => $current_user['email'] ?? '',
+                    'phone' => $current_user['phone'] ?? ''
+                ]
+            ];
+
+            $init = khalti_initiate_payment($khaltiPayload);
+            if ($init['success']) {
+                $pidx = $init['data']['pidx'];
+                $_SESSION['pending_khalti_booking'][$pidx] = [
+                    'dress_id' => $dressId,
+                    'dress_name' => $dress['dress_name'],
+                    'vendor_id' => $dress['vendor_id'] ?? null,
+                    'start_date' => $startDate,
+                    'end_date' => $endDate,
+                    'days' => $days,
+                    'rental_amount' => $rentalPrice,
+                    'security_deposit' => $securityDeposit,
+                    'total_amount' => $totalAmount,
+                    'purchase_order_id' => $purchaseOrderId
+                ];
+                $paymentUrl = $init['data']['payment_url'];
+                echo '<script>window.location.href = ' . json_encode($paymentUrl) . ';</script>';
+                echo '<noscript><meta http-equiv="refresh" content="0;url=' . htmlspecialchars($paymentUrl, ENT_QUOTES, 'UTF-8') . '"></noscript>';
+                exit();
+            } else {
+                $errors['general'] = "Khalti payment initiation failed: " . $init['error'];
+            }
         } else {
             try {
                 $days = calculate_rental_days($startDate, $endDate);
@@ -288,13 +331,13 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
                                     <label class="form-label">Payment Method</label>
                                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                                         <label id="label-cod" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #ffffff; border-radius: var(--radius-md); border: 2px solid #60a5fa; cursor: pointer; transition: all 0.2s ease;">
-                                            <input type="radio" name="payment_method" value="cash_on_delivery" id="pay-cod" checked onchange="togglePaymentBoxes()">
+                                            <input type="radio" name="payment_method" value="cash_on_delivery" id="pay-cod" <?php echo (($paymentMethod ?? 'cash_on_delivery') !== 'khalti') ? 'checked' : ''; ?> onchange="togglePaymentBoxes()">
                                             <span style="font-weight: 600; font-size: 0.9rem; color: #1e293b;">
                                                 <i class="fa-solid fa-truck" style="color: #2563eb; margin-right: 4px;"></i> Cash on Delivery
                                             </span>
                                         </label>
                                         <label id="label-khalti" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #ffffff; border-radius: var(--radius-md); border: 2px solid rgba(15, 23, 42, 0.1); cursor: pointer; transition: all 0.2s ease;">
-                                            <input type="radio" name="payment_method" value="khalti" id="pay-khalti" onchange="togglePaymentBoxes()">
+                                            <input type="radio" name="payment_method" value="khalti" id="pay-khalti" <?php echo (($paymentMethod ?? '') === 'khalti') ? 'checked' : ''; ?> onchange="togglePaymentBoxes()">
                                             <span style="font-weight: 700; font-size: 0.9rem; color: #5C2D91; display: inline-flex; align-items: center; gap: 6px;">
                                                 <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
                                                     <rect width="32" height="32" rx="7" fill="#5C2D91"/>
@@ -306,9 +349,9 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
                                     </div>
                                 </div>
 
-                                <!-- Khalti Demo Payment Box (shown only when Khalti is selected) -->
-                                <div id="khalti-demo-box" style="display: none; background: #faf5ff; border: 1.5px solid #d8b4fe; border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px;">
-                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e9d5ff; flex-wrap: wrap; gap: 8px;">
+                                <!-- Khalti Payment Info Box (shown only when Khalti is selected) -->
+                                <div id="khalti-info-box" style="display: none; background: #faf5ff; border: 1.5px solid #d8b4fe; border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e9d5ff;">
                                         <div style="display: flex; align-items: center; gap: 8px;">
                                             <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
                                                 <rect width="32" height="32" rx="7" fill="#5C2D91"/>
@@ -316,51 +359,13 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
                                             </svg>
                                             <span style="font-weight: 800; font-size: 0.95rem; color: #5C2D91;">Pay via Khalti</span>
                                         </div>
-                                        <span style="font-size: 0.72rem; color: #5C2D91; background: #f3e8ff; border: 1px solid #d8b4fe; padding: 2px 8px; border-radius: 12px; font-weight: 700; letter-spacing: 0.3px;">Secure Portal</span>
+                                        <span style="font-size: 0.72rem; color: #5C2D91; background: #f3e8ff; border: 1px solid #d8b4fe; padding: 2px 8px; border-radius: 12px; font-weight: 700;">Secure Portal</span>
                                     </div>
-
-                                    <input type="hidden" name="khalti_demo_action" id="khalti_demo_action" value="pay">
-
-                                    <div style="margin-bottom: 12px;">
-                                        <label for="khalti_mobile" style="display: block; font-size: 0.82rem; font-weight: 600; color: #4c1d95; margin-bottom: 4px;">Khalti Mobile Number</label>
-                                        <input type="text"
-                                               id="khalti_mobile"
-                                               name="khalti_mobile"
-                                               class="form-input no-icon"
-                                               placeholder="e.g. 9800000001"
-                                               maxlength="15"
-                                               style="padding: 10px 12px; font-size: 0.9rem; background: #ffffff; border: 1px solid #d8b4fe; border-radius: 6px; width: 100%;">
-                                    </div>
-
-                                    <div style="margin-bottom: 12px;">
-                                        <label for="khalti_pin" style="display: block; font-size: 0.82rem; font-weight: 600; color: #4c1d95; margin-bottom: 4px;">Khalti Payment PIN</label>
-                                        <input type="password"
-                                               id="khalti_pin"
-                                               name="khalti_pin"
-                                               class="form-input no-icon"
-                                               placeholder="Enter Khalti Payment PIN"
-                                               maxlength="6"
-                                               style="padding: 10px 12px; font-size: 0.9rem; background: #ffffff; border: 1px solid #d8b4fe; border-radius: 6px; width: 100%;">
-                                    </div>
-
-                                    <div id="khalti-demo-status" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600;"></div>
-
-                                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-                                        <button type="button"
-                                                id="khalti-pay-now-btn"
-                                                onclick="submitKhaltiDemo('pay')"
-                                                style="flex: 1; min-width: 140px; background: #5C2D91; color: #ffffff; border: none; border-radius: 6px; padding: 10px 14px; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                                            <i class="fa-solid fa-shield-halved"></i> Pay Now
-                                        </button>
-                                        <button type="button"
-                                                onclick="submitKhaltiDemo('cancel')"
-                                                style="background: #ffffff; color: #64748b; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; font-weight: 600; font-size: 0.82rem; cursor: pointer;">
-                                            Cancel
-                                        </button>
-                                    </div>
-
+                                    <p style="font-size: 0.85rem; color: #4c1d95; margin: 0 0 8px 0; line-height: 1.45;">
+                                        Click <strong>Confirm &amp; Book Dress</strong> below to be redirected to Khalti's official payment page to complete your transaction securely.
+                                    </p>
                                     <small style="color: #6b21a8; font-size: 0.75rem; display: flex; align-items: center; gap: 5px;">
-                                        <i class="fa-solid fa-lock"></i> Your payment details are securely encrypted and verified.
+                                        <i class="fa-solid fa-lock"></i> Your booking is confirmed automatically after server-side Khalti verification.
                                     </small>
                                 </div>
 
@@ -393,70 +398,22 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
 </div>
 
 <script>
-// Toggle Khalti Demo box based on selected payment method
+// Toggle Khalti info box based on selected payment method
 function togglePaymentBoxes() {
     const isKhalti = document.getElementById('pay-khalti').checked;
-    const khaltiBox = document.getElementById('khalti-demo-box');
-    const khaltiMobileInput = document.getElementById('khalti_mobile');
-    const khaltiPinInput = document.getElementById('khalti_pin');
+    const khaltiBox = document.getElementById('khalti-info-box');
     const labelCod = document.getElementById('label-cod');
     const labelKhalti = document.getElementById('label-khalti');
 
     if (isKhalti) {
         khaltiBox.style.display = 'block';
-        khaltiMobileInput.required = true;
-        khaltiPinInput.required = true;
         labelKhalti.style.borderColor = '#5C2D91';
         labelCod.style.borderColor = 'rgba(15, 23, 42, 0.1)';
     } else {
         khaltiBox.style.display = 'none';
-        khaltiMobileInput.required = false;
-        khaltiPinInput.required = false;
         labelCod.style.borderColor = '#60a5fa';
         labelKhalti.style.borderColor = 'rgba(15, 23, 42, 0.1)';
     }
-}
-
-// Simulate Khalti Demo Payment actions (pay, cancel, fail)
-function submitKhaltiDemo(actionType) {
-    const form = document.getElementById('rental-booking-form');
-    const actionInput = document.getElementById('khalti_demo_action');
-    const statusBox = document.getElementById('khalti-demo-status');
-    const mobile = document.getElementById('khalti_mobile').value.trim();
-    const pin = document.getElementById('khalti_pin').value.trim();
-
-    actionInput.value = actionType;
-
-    if (actionType === 'cancel' || actionType === 'fail') {
-        document.getElementById('khalti_mobile').required = false;
-        document.getElementById('khalti_pin').required = false;
-        form.submit();
-        return;
-    }
-
-    if (!mobile || !pin) {
-        statusBox.style.display = 'block';
-        statusBox.style.background = '#fef2f2';
-        statusBox.style.color = '#dc2626';
-        statusBox.style.border = '1px solid #fecaca';
-        statusBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Please enter your Khalti Mobile Number and Payment PIN.';
-        return;
-    }
-
-    const demoTxnId = 'TXN_KHALTI_' + Math.floor(1000000 + Math.random() * 9000000);
-    statusBox.style.display = 'block';
-    statusBox.style.background = '#f0fdf4';
-    statusBox.style.color = '#166534';
-    statusBox.style.border = '1px solid #86efac';
-    statusBox.innerHTML = '<i class="fa-solid fa-circle-check"></i> Payment Successful! Txn ID: <strong>' + demoTxnId + '</strong>. Confirming booking...';
-
-    const payBtn = document.getElementById('khalti-pay-now-btn');
-    payBtn.disabled = true;
-    payBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Confirming...';
-
-    setTimeout(function() {
-        form.submit();
-    }, 900);
 }
 
 // Initial state on page load
