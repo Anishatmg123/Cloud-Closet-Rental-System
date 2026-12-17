@@ -42,8 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $startDate = trim($_POST['rental_start_date'] ?? '');
     $endDate = trim($_POST['rental_end_date'] ?? '');
     $paymentMethod = trim($_POST['payment_method'] ?? 'cash_on_delivery');
-    $esewaId = trim($_POST['esewa_id'] ?? '');
-    $esewaPin = trim($_POST['esewa_pin'] ?? '');
+    $khaltiMobile = trim($_POST['khalti_mobile'] ?? '');
+    $khaltiPin = trim($_POST['khalti_pin'] ?? '');
+    $khaltiDemoAction = trim($_POST['khalti_demo_action'] ?? 'pay');
     $today = date('Y-m-d');
 
     if (empty($startDate) || empty($endDate)) {
@@ -52,8 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $errors['general'] = "Rental start date cannot be in the past.";
     } elseif ($endDate <= $startDate) {
         $errors['general'] = "Return date must be after the rental start date.";
-    } elseif ($paymentMethod === 'esewa' && (empty($esewaId) || empty($esewaPin))) {
-        $errors['general'] = "Please enter your eSewa ID (Mobile/Email) and MPIN/Password to complete the payment.";
+    } elseif ($paymentMethod === 'khalti' && $khaltiDemoAction === 'cancel') {
+        $errors['general'] = "Khalti payment was cancelled. Your booking was not confirmed.";
+    } elseif ($paymentMethod === 'khalti' && (empty($khaltiMobile) || empty($khaltiPin))) {
+        $errors['general'] = "Please enter your Khalti Mobile Number and Payment PIN to complete the payment.";
     } else {
         // Server-side check for overlapping bookings
         $isAvailable = is_dress_available($pdo, $dressId, $startDate, $endDate);
@@ -83,9 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 ]);
                 $newRentalId = $pdo->lastInsertId();
 
-                // 2. Insert Payment Record (Mock / Internal Gateway)
-                $paymentStatus = ($paymentMethod === 'esewa') ? 'paid' : 'pending';
-                $txnId = ($paymentMethod === 'esewa') ? 'TXN_ESEWA_' . rand(1000000, 9999999) : 'TXN_COD_' . rand(1000000, 9999999);
+                // 2. Insert Payment Record
+                $paymentStatus = ($paymentMethod === 'khalti') ? 'paid' : 'pending';
+                $txnId = ($paymentMethod === 'khalti') ? 'TXN_KHALTI_' . rand(1000000, 9999999) : 'TXN_COD_' . rand(1000000, 9999999);
 
                 $payStmt = $pdo->prepare("
                     INSERT INTO payments (rental_id, payment_method, amount, payment_status, transaction_id, payment_date)
@@ -124,7 +127,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     );
                 }
 
-                set_flash('success', "Booking request confirmed! Your order reference is #ORD-" . str_pad($newRentalId, 5, '0', STR_PAD_LEFT));
+                $orderRef = "#ORD-" . str_pad($newRentalId, 5, '0', STR_PAD_LEFT);
+                if ($paymentMethod === 'khalti') {
+                    set_flash('success', "Khalti payment successful (Txn ID: {$txnId})! Booking confirmed — Order {$orderRef}");
+                } else {
+                    set_flash('success', "Booking request confirmed! Your order reference is {$orderRef}");
+                }
                 header("Location: booking-details.php?id=" . $newRentalId);
                 exit();
 
@@ -285,51 +293,74 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
                                                 <i class="fa-solid fa-truck" style="color: #2563eb; margin-right: 4px;"></i> Cash on Delivery
                                             </span>
                                         </label>
-                                        <label id="label-esewa" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #ffffff; border-radius: var(--radius-md); border: 2px solid rgba(15, 23, 42, 0.1); cursor: pointer; transition: all 0.2s ease;">
-                                            <input type="radio" name="payment_method" value="esewa" id="pay-esewa" onchange="togglePaymentBoxes()">
-                                            <span style="font-weight: 600; font-size: 0.9rem; color: #1e293b;">
-                                                <i class="fa-solid fa-wallet" style="color: #60bb46; margin-right: 4px;"></i> eSewa
+                                        <label id="label-khalti" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #ffffff; border-radius: var(--radius-md); border: 2px solid rgba(15, 23, 42, 0.1); cursor: pointer; transition: all 0.2s ease;">
+                                            <input type="radio" name="payment_method" value="khalti" id="pay-khalti" onchange="togglePaymentBoxes()">
+                                            <span style="font-weight: 700; font-size: 0.9rem; color: #5C2D91; display: inline-flex; align-items: center; gap: 6px;">
+                                                <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                                    <rect width="32" height="32" rx="7" fill="#5C2D91"/>
+                                                    <path d="M10 8V24M10 16L20 8M14.5 13.5L21.5 24" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                                                </svg>
+                                                Khalti
                                             </span>
                                         </label>
                                     </div>
                                 </div>
 
-                                <!-- eSewa Login / Payment Box (shown only when eSewa is selected) -->
-                                <div id="esewa-login-box" style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px;">
-                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #bbf7d0;">
+                                <!-- Khalti Demo Payment Box (shown only when Khalti is selected) -->
+                                <div id="khalti-demo-box" style="display: none; background: #faf5ff; border: 1.5px solid #d8b4fe; border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e9d5ff; flex-wrap: wrap; gap: 8px;">
                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="background: #60bb46; color: #ffffff; font-weight: 900; font-size: 0.75rem; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;">eSewa</span>
-                                            <span style="font-weight: 700; font-size: 0.92rem; color: #166534;">Pay via eSewa Account</span>
+                                            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                                <rect width="32" height="32" rx="7" fill="#5C2D91"/>
+                                                <path d="M10 8V24M10 16L20 8M14.5 13.5L21.5 24" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                                            </svg>
+                                            <span style="font-weight: 800; font-size: 0.95rem; color: #5C2D91;">Pay via Khalti</span>
                                         </div>
-                                        <span style="font-size: 0.75rem; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 12px; font-weight: 600;">Secure Portal</span>
+                                        <span style="font-size: 0.72rem; color: #5C2D91; background: #f3e8ff; border: 1px solid #d8b4fe; padding: 2px 8px; border-radius: 12px; font-weight: 700; letter-spacing: 0.3px;">Secure Portal</span>
+                                    </div>
+
+                                    <input type="hidden" name="khalti_demo_action" id="khalti_demo_action" value="pay">
+
+                                    <div style="margin-bottom: 12px;">
+                                        <label for="khalti_mobile" style="display: block; font-size: 0.82rem; font-weight: 600; color: #4c1d95; margin-bottom: 4px;">Khalti Mobile Number</label>
+                                        <input type="text"
+                                               id="khalti_mobile"
+                                               name="khalti_mobile"
+                                               class="form-input no-icon"
+                                               placeholder="e.g. 9800000001"
+                                               maxlength="15"
+                                               style="padding: 10px 12px; font-size: 0.9rem; background: #ffffff; border: 1px solid #d8b4fe; border-radius: 6px; width: 100%;">
                                     </div>
 
                                     <div style="margin-bottom: 12px;">
-                                        <label for="esewa_id" style="display: block; font-size: 0.82rem; font-weight: 600; color: #166534; margin-bottom: 4px;">eSewa ID (Mobile Number / Email)</label>
-                                        <div style="position: relative;">
-                                            <input type="text" 
-                                                   id="esewa_id" 
-                                                   name="esewa_id" 
-                                                   class="form-input no-icon" 
-                                                   placeholder="e.g. 98XXXXXXXX or email@domain.com"
-                                                   style="padding: 10px 12px; font-size: 0.9rem; background: #ffffff; border: 1px solid #86efac; border-radius: 6px; width: 100%;">
-                                        </div>
+                                        <label for="khalti_pin" style="display: block; font-size: 0.82rem; font-weight: 600; color: #4c1d95; margin-bottom: 4px;">Khalti Payment PIN</label>
+                                        <input type="password"
+                                               id="khalti_pin"
+                                               name="khalti_pin"
+                                               class="form-input no-icon"
+                                               placeholder="Enter Khalti Payment PIN"
+                                               maxlength="6"
+                                               style="padding: 10px 12px; font-size: 0.9rem; background: #ffffff; border: 1px solid #d8b4fe; border-radius: 6px; width: 100%;">
                                     </div>
 
-                                    <div style="margin-bottom: 8px;">
-                                        <label for="esewa_pin" style="display: block; font-size: 0.82rem; font-weight: 600; color: #166534; margin-bottom: 4px;">MPIN / Password</label>
-                                        <div style="position: relative;">
-                                            <input type="password" 
-                                                   id="esewa_pin" 
-                                                   name="esewa_pin" 
-                                                   class="form-input no-icon" 
-                                                   placeholder="Enter eSewa MPIN / Password"
-                                                   maxlength="20"
-                                                   style="padding: 10px 12px; font-size: 0.9rem; background: #ffffff; border: 1px solid #86efac; border-radius: 6px; width: 100%;">
-                                        </div>
+                                    <div id="khalti-demo-status" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600;"></div>
+
+                                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                                        <button type="button"
+                                                id="khalti-pay-now-btn"
+                                                onclick="submitKhaltiDemo('pay')"
+                                                style="flex: 1; min-width: 140px; background: #5C2D91; color: #ffffff; border: none; border-radius: 6px; padding: 10px 14px; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                                            <i class="fa-solid fa-shield-halved"></i> Pay Now
+                                        </button>
+                                        <button type="button"
+                                                onclick="submitKhaltiDemo('cancel')"
+                                                style="background: #ffffff; color: #64748b; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; font-weight: 600; font-size: 0.82rem; cursor: pointer;">
+                                            Cancel
+                                        </button>
                                     </div>
-                                    <small style="color: #15803d; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; margin-top: 6px;">
-                                        <i class="fa-solid fa-lock"></i> Your login details are securely encrypted and verified.
+
+                                    <small style="color: #6b21a8; font-size: 0.75rem; display: flex; align-items: center; gap: 5px;">
+                                        <i class="fa-solid fa-lock"></i> Your payment details are securely encrypted and verified.
                                     </small>
                                 </div>
 
@@ -362,28 +393,70 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
 </div>
 
 <script>
-// Toggle eSewa Login box based on selected payment method
+// Toggle Khalti Demo box based on selected payment method
 function togglePaymentBoxes() {
-    const isEsewa = document.getElementById('pay-esewa').checked;
-    const esewaBox = document.getElementById('esewa-login-box');
-    const esewaIdInput = document.getElementById('esewa_id');
-    const esewaPinInput = document.getElementById('esewa_pin');
+    const isKhalti = document.getElementById('pay-khalti').checked;
+    const khaltiBox = document.getElementById('khalti-demo-box');
+    const khaltiMobileInput = document.getElementById('khalti_mobile');
+    const khaltiPinInput = document.getElementById('khalti_pin');
     const labelCod = document.getElementById('label-cod');
-    const labelEsewa = document.getElementById('label-esewa');
+    const labelKhalti = document.getElementById('label-khalti');
 
-    if (isEsewa) {
-        esewaBox.style.display = 'block';
-        esewaIdInput.required = true;
-        esewaPinInput.required = true;
-        labelEsewa.style.borderColor = '#60bb46';
+    if (isKhalti) {
+        khaltiBox.style.display = 'block';
+        khaltiMobileInput.required = true;
+        khaltiPinInput.required = true;
+        labelKhalti.style.borderColor = '#5C2D91';
         labelCod.style.borderColor = 'rgba(15, 23, 42, 0.1)';
     } else {
-        esewaBox.style.display = 'none';
-        esewaIdInput.required = false;
-        esewaPinInput.required = false;
+        khaltiBox.style.display = 'none';
+        khaltiMobileInput.required = false;
+        khaltiPinInput.required = false;
         labelCod.style.borderColor = '#60a5fa';
-        labelEsewa.style.borderColor = 'rgba(15, 23, 42, 0.1)';
+        labelKhalti.style.borderColor = 'rgba(15, 23, 42, 0.1)';
     }
+}
+
+// Simulate Khalti Demo Payment actions (pay, cancel, fail)
+function submitKhaltiDemo(actionType) {
+    const form = document.getElementById('rental-booking-form');
+    const actionInput = document.getElementById('khalti_demo_action');
+    const statusBox = document.getElementById('khalti-demo-status');
+    const mobile = document.getElementById('khalti_mobile').value.trim();
+    const pin = document.getElementById('khalti_pin').value.trim();
+
+    actionInput.value = actionType;
+
+    if (actionType === 'cancel' || actionType === 'fail') {
+        document.getElementById('khalti_mobile').required = false;
+        document.getElementById('khalti_pin').required = false;
+        form.submit();
+        return;
+    }
+
+    if (!mobile || !pin) {
+        statusBox.style.display = 'block';
+        statusBox.style.background = '#fef2f2';
+        statusBox.style.color = '#dc2626';
+        statusBox.style.border = '1px solid #fecaca';
+        statusBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Please enter your Khalti Mobile Number and Payment PIN.';
+        return;
+    }
+
+    const demoTxnId = 'TXN_KHALTI_' + Math.floor(1000000 + Math.random() * 9000000);
+    statusBox.style.display = 'block';
+    statusBox.style.background = '#f0fdf4';
+    statusBox.style.color = '#166534';
+    statusBox.style.border = '1px solid #86efac';
+    statusBox.innerHTML = '<i class="fa-solid fa-circle-check"></i> Payment Successful! Txn ID: <strong>' + demoTxnId + '</strong>. Confirming booking...';
+
+    const payBtn = document.getElementById('khalti-pay-now-btn');
+    payBtn.disabled = true;
+    payBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Confirming...';
+
+    setTimeout(function() {
+        form.submit();
+    }, 900);
 }
 
 // Initial state on page load
