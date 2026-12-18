@@ -18,6 +18,46 @@ define('KHALTI_SECRET_KEY', getenv('KHALTI_SECRET_KEY') ?: 'live_secret_key_6879
  * @param array $payload
  * @return array ['success' => bool, 'data' => array|null, 'error' => string|null]
  */
+function khalti_curl_post(string $endpoint, array $payload): array
+{
+    $bases = [KHALTI_API_BASE, 'https://a.khalti.com/api/v2/'];
+    $lastError = 'Failed to connect to Khalti.';
+
+    foreach ($bases as $base) {
+        $ch = curl_init($base . $endpoint);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($payload),
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Key ' . KHALTI_SECRET_KEY,
+                'Content-Type: application/json',
+            ],
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 30,
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if (!$curlError) {
+            return ['httpCode' => $httpCode, 'body' => $response, 'error' => null];
+        }
+        $lastError = $curlError;
+    }
+
+    return ['httpCode' => 0, 'body' => null, 'error' => $lastError];
+}
+
+/**
+ * Initiate a Khalti ePayment v2 transaction.
+ *
+ * @param array $payload
+ * @return array ['success' => bool, 'data' => array|null, 'error' => string|null]
+ */
 function khalti_initiate_payment(array $payload): array
 {
     if (KHALTI_SECRET_KEY === 'YOUR_KHALTI_SANDBOX_SECRET_KEY' || empty(KHALTI_SECRET_KEY)) {
@@ -28,29 +68,13 @@ function khalti_initiate_payment(array $payload): array
         ];
     }
 
-    $ch = curl_init(KHALTI_API_BASE . 'epayment/initiate/');
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($payload),
-        CURLOPT_HTTPHEADER => [
-            'Authorization: Key ' . KHALTI_SECRET_KEY,
-            'Content-Type: application/json',
-        ],
-        CURLOPT_TIMEOUT => 30,
-    ]);
-
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlError = curl_error($ch);
-    curl_close($ch);
-
-    if ($curlError) {
-        return ['success' => false, 'data' => null, 'error' => 'Khalti connection error: ' . $curlError];
+    $res = khalti_curl_post('epayment/initiate/', $payload);
+    if ($res['error']) {
+        return ['success' => false, 'data' => null, 'error' => 'Khalti connection error: ' . $res['error']];
     }
 
-    $decoded = json_decode($response, true);
-    if ($httpCode === 200 && !empty($decoded['payment_url']) && !empty($decoded['pidx'])) {
+    $decoded = json_decode($res['body'], true);
+    if ($res['httpCode'] === 200 && !empty($decoded['payment_url']) && !empty($decoded['pidx'])) {
         return ['success' => true, 'data' => $decoded, 'error' => null];
     }
 
@@ -66,29 +90,13 @@ function khalti_initiate_payment(array $payload): array
  */
 function khalti_lookup_payment(string $pidx): array
 {
-    $ch = curl_init(KHALTI_API_BASE . 'epayment/lookup/');
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode(['pidx' => $pidx]),
-        CURLOPT_HTTPHEADER => [
-            'Authorization: Key ' . KHALTI_SECRET_KEY,
-            'Content-Type: application/json',
-        ],
-        CURLOPT_TIMEOUT => 30,
-    ]);
-
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlError = curl_error($ch);
-    curl_close($ch);
-
-    if ($curlError) {
-        return ['success' => false, 'data' => null, 'error' => 'Khalti verification connection error: ' . $curlError];
+    $res = khalti_curl_post('epayment/lookup/', ['pidx' => $pidx]);
+    if ($res['error']) {
+        return ['success' => false, 'data' => null, 'error' => 'Khalti verification connection error: ' . $res['error']];
     }
 
-    $decoded = json_decode($response, true);
-    if ($httpCode === 200 && !empty($decoded['status'])) {
+    $decoded = json_decode($res['body'], true);
+    if ($res['httpCode'] === 200 && !empty($decoded['status'])) {
         return ['success' => true, 'data' => $decoded, 'error' => null];
     }
 

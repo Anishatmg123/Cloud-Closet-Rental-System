@@ -100,7 +100,7 @@ try {
     // 1. Insert Rental Record
     $rentalStmt = $pdo->prepare("
         INSERT INTO rentals (user_id, dress_id, rental_start_date, rental_end_date, total_days, rental_amount, security_deposit, total_amount, rental_status, request_date)
-        VALUES (:user_id, :dress_id, :start_date, :end_date, :days, :rental_amount, :deposit, :total_amount, 'pending', NOW())
+        VALUES (:user_id, :dress_id, :start_date, :end_date, :days, :rental_amount, :deposit, :total_amount, 'confirmed', NOW())
     ");
     $rentalStmt->execute([
         ':user_id' => $userId,
@@ -152,8 +152,58 @@ try {
         );
     }
 
-    set_flash('success', "Khalti payment verified (Txn ID: {$txnId})! Booking confirmed — Order #ORD-" . str_pad($newRentalId, 5, '0', STR_PAD_LEFT));
-    header("Location: booking-details.php?id=" . $newRentalId);
+    $orderRef = '#ORD-' . str_pad($newRentalId, 5, '0', STR_PAD_LEFT);
+    $page_title = "Payment Successful";
+    $path_prefix = '../';
+    require_once __DIR__ . '/../includes/header.php';
+    ?>
+    <div class="dashboard-layout">
+        <?php require_once __DIR__ . '/../includes/user_sidebar.php'; ?>
+        <div class="main-content">
+            <?php require_once __DIR__ . '/../includes/topbar.php'; ?>
+            <main class="content-body" style="display: flex; justify-content: center; align-items: center; min-height: 70vh; padding: 24px;">
+                <div style="background: #ffffff; border-radius: 16px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); max-width: 520px; width: 100%; padding: 32px; text-align: center; border: 1px solid rgba(15, 23, 42, 0.08);">
+                    <div style="width: 68px; height: 68px; border-radius: 50%; background: #dcfce7; color: #16a34a; display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; margin-bottom: 16px;">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <h2 style="margin: 0 0 8px 0; color: #0f172a; font-size: 1.5rem; font-weight: 800;">Payment Successful!</h2>
+                    <p style="color: #64748b; font-size: 0.92rem; margin: 0 0 24px 0;">
+                        Your Khalti payment has been verified and your dress booking is confirmed.
+                    </p>
+
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; text-align: left; margin-bottom: 24px;">
+                        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem;">
+                            <span style="color: #64748b;">Booking ID</span>
+                            <strong style="color: #0f172a;"><?php echo htmlspecialchars($orderRef); ?></strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem;">
+                            <span style="color: #64748b;">Payment Method</span>
+                            <strong style="color: #5C2D91;">Khalti (<?php echo htmlspecialchars(ucfirst(KHALTI_ENV)); ?>)</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem;">
+                            <span style="color: #64748b;">Amount Paid</span>
+                            <strong style="color: #0f172a;"><?php echo format_currency($pending['total_amount']); ?></strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 0.9rem;">
+                            <span style="color: #64748b;">Transaction Reference</span>
+                            <strong style="color: #0f172a; font-family: monospace;"><?php echo htmlspecialchars($txnId); ?></strong>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                        <a href="booking-details.php?id=<?php echo $newRentalId; ?>" class="btn btn-magenta" style="padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">
+                            View Booking Details
+                        </a>
+                        <a href="dresses.php" class="btn" style="padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; background: #f1f5f9; color: #334155;">
+                            Browse Dresses
+                        </a>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    <?php
+    require_once __DIR__ . '/../includes/footer.php';
     exit();
 } catch (PDOException $e) {
     if ($pdo->inTransaction()) {
