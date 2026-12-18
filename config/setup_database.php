@@ -106,7 +106,6 @@ try {
                 'size' => 'L',
                 'color' => 'Midnight Navy',
                 'rental_price' => 5200.00,
-                'security_deposit' => 2500.00,
                 'image' => 'assets/images/midnight_satin.jpg',
                 'availability' => 'available'
             ],
@@ -117,8 +116,7 @@ try {
                 'description' => 'Turn heads in this liquid-gold cascading sequin dress with long sleeves and an open back. Fully lined with ultra-soft stretch modal for maximum red-carpet comfort.',
                 'size' => 'S',
                 'color' => 'Champagne Gold',
-                'rental_price' => 6000.00,
-                'security_deposit' => 3000.00,
+                'rental_price' => 2000.00,
                 'image' => 'assets/images/liquid_gold.jpg',
                 'availability' => 'available'
             ],
