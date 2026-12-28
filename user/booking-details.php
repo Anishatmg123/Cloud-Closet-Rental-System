@@ -152,13 +152,9 @@ $thumb = get_dress_image_url($order['image'], $order['dress_name'], '../');
                 <!-- Financial Ledger Breakdown -->
                 <div style="display: flex; justify-content: flex-end; margin-bottom: 30px;">
                     <div style="width: 320px; background: #f8fafc; border-radius: var(--radius-md); padding: 20px;">
-                        <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 8px;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 12px;">
                             <span class="text-muted">Rental Subtotal:</span>
                             <span class="font-weight-bold"><?php echo format_currency($order['rental_amount']); ?></span>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 12px;">
-                            <span class="text-muted">Refundable Deposit:</span>
-                            <span class="font-weight-bold"><?php echo format_currency($order['security_deposit']); ?></span>
                         </div>
                         <div style="display: flex; justify-content: space-between; font-size: 1.25rem; font-weight: 800; padding-top: 12px; border-top: 2px solid rgba(15, 23, 42, 0.08); color: var(--color-magenta);">
                             <span>Grand Total:</span>

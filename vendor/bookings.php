@@ -186,7 +186,7 @@ $bookings = $stmt->fetchAll();
                                                     <button type="submit" name="new_status" value="approved" class="btn btn-sm btn-magenta" title="Accept Booking">
                                                         <i class="fa-solid fa-check"></i> Accept
                                                     </button>
-                                                    <button type="submit" name="new_status" value="rejected" class="btn btn-sm btn-subtle text-danger" title="Decline Booking" onclick="return confirm('Decline this booking?');">
+                                                    <button type="submit" name="new_status" value="rejected" class="btn btn-sm btn-subtle text-danger" title="Decline Booking" onclick="return confirmCloudClosetButton(event, this, 'Decline this booking?', 'Yes, Decline', 'fa-solid fa-xmark');">
                                                         <i class="fa-solid fa-xmark"></i> Decline
                                                     </button>
                                                 <?php elseif ($b['rental_status'] === 'approved'): ?>

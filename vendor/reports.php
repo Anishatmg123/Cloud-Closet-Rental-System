@@ -14,7 +14,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Disposition: attachment; filename="Vendor_Report_' . date('Y-m-d') . '.csv"');
     $output = fopen('php://output', 'w');
 
-    fputcsv($output, ['Order ID', 'Customer Name', 'Dress Name', 'Category', 'Rental Start', 'Rental Return', 'Duration (Days)', 'Rental Fee (NPR)', 'Deposit (NPR)', 'Total (NPR)', 'Status', 'Date Placed']);
+    fputcsv($output, ['Order ID', 'Customer Name', 'Dress Name', 'Category', 'Rental Start', 'Rental Return', 'Duration (Days)', 'Rental Fee (NPR)', 'Total (NPR)', 'Status', 'Date Placed']);
 
     $stmt = $pdo->prepare("
         SELECT r.rental_id, u.full_name as customer_name, d.dress_name, c.category_name,
@@ -39,7 +39,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             $row['rental_end_date'],
             $row['total_days'],
             number_format($row['rental_amount'], 2),
-            number_format($row['security_deposit'], 2),
             number_format($row['total_amount'], 2),
             ucfirst($row['rental_status']),
             $row['request_date']

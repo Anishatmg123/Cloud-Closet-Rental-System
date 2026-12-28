@@ -59,8 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         } elseif ($paymentMethod === 'khalti') {
             $days = calculate_rental_days($startDate, $endDate);
             $rentalPrice = (float)$dress['rental_price'];
-            $securityDeposit = (float)($dress['security_deposit'] ?? 0);
-            $totalAmount = $rentalPrice + $securityDeposit;
+            $securityDeposit = 0;
+            $totalAmount = $rentalPrice;
             $amountPaisa = (int)round($totalAmount * 100);
             $purchaseOrderId = 'CLOSET-' . $dressId . '-' . $userId . '-' . time();
 
@@ -109,8 +109,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             try {
                 $days = calculate_rental_days($startDate, $endDate);
                 $rentalPrice = (float)$dress['rental_price'];
-                $securityDeposit = (float)($dress['security_deposit'] ?? 0);
-                $totalAmount = $rentalPrice + $securityDeposit;
+                $securityDeposit = 0;
+                $totalAmount = $rentalPrice;
 
                 // 1. Insert Rental Record
                 $rentalStmt = $pdo->prepare("
@@ -244,11 +244,6 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
                         <div style="display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid rgba(15, 23, 42, 0.06);">
                             <span class="text-magenta" style="font-size: 2.2rem; font-weight: 800;"><?php echo format_currency($dress['rental_price']); ?></span>
                             <span class="text-muted" style="font-size: 0.95rem;">/ 4-day standard rental</span>
-                            <?php if ($dress['security_deposit'] > 0): ?>
-                                <span class="badge-secondary status-badge" style="margin-left: auto;">
-                                    +<?php echo format_currency($dress['security_deposit']); ?> refundable deposit
-                                </span>
-                            <?php endif; ?>
                         </div>
 
                         <!-- Specifications Grid -->
@@ -371,17 +366,13 @@ $imgSrc = get_dress_image_url($dress['image'], $dress['dress_name'], '../');
 
                                 <!-- Summary Calculation Breakdown -->
                                 <div id="pricing-breakdown" style="background: #ffffff; border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px;">
-                                    <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 6px;">
+                                    <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 10px;">
                                         <span class="text-muted">Rental Fee:</span>
                                         <span class="font-weight-bold" id="breakdown-rental-fee"><?php echo format_currency($dress['rental_price']); ?></span>
                                     </div>
-                                    <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 10px;">
-                                        <span class="text-muted">Security Deposit:</span>
-                                        <span class="font-weight-bold" id="breakdown-deposit"><?php echo format_currency($dress['security_deposit']); ?></span>
-                                    </div>
                                     <div style="display: flex; justify-content: space-between; font-size: 1.15rem; font-weight: 800; padding-top: 10px; border-top: 1px dashed rgba(15, 23, 42, 0.1);">
                                         <span>Total Amount:</span>
-                                        <span class="text-magenta" id="breakdown-total"><?php echo format_currency($dress['rental_price'] + $dress['security_deposit']); ?></span>
+                                        <span class="text-magenta" id="breakdown-total"><?php echo format_currency($dress['rental_price']); ?></span>
                                     </div>
                                 </div>
 
@@ -444,7 +435,6 @@ async function checkLiveAvailability() {
                 </div>
             `;
             document.getElementById('breakdown-rental-fee').textContent = data.formatted_rental_price;
-            document.getElementById('breakdown-deposit').textContent = data.formatted_deposit;
             document.getElementById('breakdown-total').textContent = data.formatted_total;
             submitBtn.disabled = false;
         } else {

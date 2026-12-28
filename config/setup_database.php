@@ -82,7 +82,7 @@ try {
                 'size' => 'M',
                 'color' => 'Emerald Green',
                 'rental_price' => 4500.00,
-                'security_deposit' => 2000.00,
+
                 'image' => 'assets/images/emerald_radiance.jpg',
                 'availability' => 'available'
             ],
@@ -94,7 +94,7 @@ try {
                 'size' => 'S',
                 'color' => 'Blush Pink',
                 'rental_price' => 3800.00,
-                'security_deposit' => 1500.00,
+                
                 'image' => 'assets/images/floral_blossom.jpg',
                 'availability' => 'available'
             ],
@@ -128,7 +128,7 @@ try {
                 'size' => 'M',
                 'color' => 'Ivory White',
                 'rental_price' => 8500.00,
-                'security_deposit' => 4000.00,
+                
                 'image' => 'assets/images/ivory_lace.jpg',
                 'availability' => 'available'
             ],

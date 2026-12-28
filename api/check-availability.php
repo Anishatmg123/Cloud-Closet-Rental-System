@@ -68,8 +68,8 @@ try {
 
     $days = calculate_rental_days($start_date, $end_date);
     $rentalPrice = (float)$dress['rental_price'];
-    $securityDeposit = (float)($dress['security_deposit'] ?? 0);
-    $totalAmount = $rentalPrice + $securityDeposit;
+    $securityDeposit = 0;
+    $totalAmount = $rentalPrice;
 
     if ($isAvailable) {
         echo json_encode([

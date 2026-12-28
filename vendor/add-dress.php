@@ -21,7 +21,7 @@ $categoryId = 0;
 $size = 'M';
 $color = '';
 $rentalPrice = '';
-$securityDeposit = '2000.00';
+$securityDeposit = 0;
 $description = '';
 $availability = 'available';
 
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $size = trim($_POST['size'] ?? 'M');
     $color = trim($_POST['color'] ?? '');
     $rentalPrice = (float)($_POST['rental_price'] ?? 0);
-    $securityDeposit = (float)($_POST['security_deposit'] ?? 0);
+    $securityDeposit = 0;
     $description = trim($_POST['description'] ?? '');
     $availability = trim($_POST['availability'] ?? 'available');
 
@@ -298,19 +298,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <?php echo htmlspecialchars($errors['rental_price']); ?>
                                 </div>
                             <?php endif; ?>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">
-                                Refundable Security Deposit (Rs.)
-                            </label>
-
-                            <input type="number"
-                                   step="0.01"
-                                   name="security_deposit"
-                                   class="form-input no-icon"
-                                   placeholder="e.g. 2000"
-                                   value="<?php echo htmlspecialchars((string)$securityDeposit); ?>">
                         </div>
 
                     </div>

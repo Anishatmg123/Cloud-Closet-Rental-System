@@ -168,7 +168,7 @@ try {
                                                     Invoice
                                                 </a>
                                                 <?php if (in_array($booking['rental_status'], ['pending', 'approved'])): ?>
-                                                    <form action="bookings.php" method="POST" onsubmit="return confirm('Are you sure you want to cancel this booking?');" style="margin: 0;">
+                                                    <form action="bookings.php" method="POST" onsubmit="return confirmCloudClosetForm(event, this, 'Are you sure you want to cancel this booking?', 'Yes, Cancel', 'fa-solid fa-ban');" style="margin: 0;">
                                                         <?php echo csrf_field(); ?>
                                                         <input type="hidden" name="action" value="cancel_booking">
                                                         <input type="hidden" name="rental_id" value="<?php echo $booking['rental_id']; ?>">

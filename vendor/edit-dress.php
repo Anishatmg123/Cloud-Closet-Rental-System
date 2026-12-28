@@ -36,7 +36,7 @@ $categoryId = (int)$dress['category_id'];
 $size = $dress['size'];
 $color = $dress['color'];
 $rentalPrice = $dress['rental_price'];
-$securityDeposit = $dress['security_deposit'];
+$securityDeposit = 0;
 $description = $dress['description'];
 $availability = $dress['availability'];
 $currentImage = $dress['image'];
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $size = trim($_POST['size'] ?? 'M');
     $color = trim($_POST['color'] ?? '');
     $rentalPrice = (float)($_POST['rental_price'] ?? 0);
-    $securityDeposit = (float)($_POST['security_deposit'] ?? 0);
+    $securityDeposit = 0;
     $description = trim($_POST['description'] ?? '');
     $availability = trim($_POST['availability'] ?? 'available');
 
@@ -222,14 +222,6 @@ $thumb = get_dress_image_url($currentImage, $dress['dress_name'], '../');
                                    required>
                         </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Security Deposit (Rs.)</label>
-                            <input type="number" 
-                                   step="0.01" 
-                                   name="security_deposit" 
-                                   class="form-input no-icon" 
-                                   value="<?php echo htmlspecialchars($securityDeposit); ?>">
-                        </div>
                     </div>
 
                     <div class="form-group">

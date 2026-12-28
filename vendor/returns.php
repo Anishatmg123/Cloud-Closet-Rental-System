@@ -72,7 +72,7 @@ $returnedHistory = $returnedStmt->fetchAll();
             <div class="page-header-row">
                 <div>
                     <h1 class="page-title-text">Manage Returns & Check-In</h1>
-                    <p class="page-subtitle-text">Verify returned garments, process dry-cleaning check-in, and release deposits.</p>
+                    <p class="page-subtitle-text">Verify returned garments and process dry-cleaning check-in.</p>
                 </div>
             </div>
 
@@ -91,7 +91,6 @@ $returnedHistory = $returnedStmt->fetchAll();
                                     <th>Customer Details</th>
                                     <th>Outfit</th>
                                     <th>Expected Return Date</th>
-                                    <th>Deposit</th>
                                     <th style="text-align: right;">Action</th>
                                 </tr>
                             </thead>
@@ -117,9 +116,8 @@ $returnedHistory = $returnedStmt->fetchAll();
                                         <td>
                                             <span class="font-weight-bold text-magenta"><?php echo format_date($out['rental_end_date']); ?></span>
                                         </td>
-                                        <td><?php echo format_currency($out['security_deposit']); ?></td>
                                         <td style="text-align: right;">
-                                            <form action="returns.php" method="POST" onsubmit="return confirm('Confirm garment has been returned in good condition?');">
+                                            <form action="returns.php" method="POST" onsubmit="return confirmCloudClosetForm(event, this, 'Confirm garment has been returned in good condition?', 'Yes, Confirm', 'fa-solid fa-check');">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="action" value="process_return">
                                                 <input type="hidden" name="rental_id" value="<?php echo $out['rental_id']; ?>">

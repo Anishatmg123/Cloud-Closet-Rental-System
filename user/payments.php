@@ -35,7 +35,7 @@ $payments = $stmt->fetchAll();
             <div class="page-header-row">
                 <div>
                     <h1 class="page-title-text">Payment Transactions</h1>
-                    <p class="page-subtitle-text">Review your rental charges, security deposits, and settlement status.</p>
+                    <p class="page-subtitle-text">Review your rental charges and settlement status.</p>
                 </div>
             </div>
 

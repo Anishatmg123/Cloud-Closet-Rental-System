@@ -104,10 +104,6 @@ $dresses = $stmt->fetchAll();
                                             <span class="vendor-dress-price-label">Rental (4 days)</span>
                                             <strong class="vendor-dress-rent-price"><?php echo format_currency($dress['rental_price']); ?></strong>
                                         </div>
-                                        <div>
-                                            <span class="vendor-dress-price-label">Refundable deposit</span>
-                                            <strong><?php echo format_currency($dress['security_deposit']); ?></strong>
-                                        </div>
                                     </div>
                                     <div class="vendor-dress-card-footer">
                                         <span class="text-muted"><?php echo (int)$dress['total_rentals_count']; ?> rentals</span>
@@ -115,7 +111,7 @@ $dresses = $stmt->fetchAll();
                                             <a href="edit-dress.php?id=<?php echo $dress['dress_id']; ?>" class="btn btn-sm btn-subtle">
                                                 <i class="fa-solid fa-pen-to-square"></i> Edit details
                                             </a>
-                                            <a href="delete-dress.php?id=<?php echo $dress['dress_id']; ?>" class="btn btn-sm btn-subtle text-danger" onclick="return confirm('Are you sure you want to delete this dress listing?');" aria-label="Delete <?php echo htmlspecialchars($dress['dress_name']); ?>">
+                                            <a href="delete-dress.php?id=<?php echo $dress['dress_id']; ?>" class="btn btn-sm btn-subtle text-danger" onclick="return confirmCloudClosetLink(event, this, 'Are you sure you want to delete this dress listing?', 'Yes, Delete', 'fa-solid fa-trash-can');" aria-label="Delete <?php echo htmlspecialchars($dress['dress_name']); ?>">
                                                 <i class="fa-solid fa-trash"></i>
                                             </a>
                                         </div>
